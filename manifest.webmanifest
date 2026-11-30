@@ -1,0 +1,10 @@
+{
+  "name": "Apex Racing",
+  "short_name": "Apex",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07070b",
+  "theme_color": "#ff2d55",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
