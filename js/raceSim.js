@@ -190,6 +190,7 @@ export class RaceSim {
 
   onImpact(e, impact, other, info) {
     if (impact < 2.5) return;
+    if (e.invincible) { e.car.damage = 0; return; }
     const big = impact > 13;
     if (e.impactCooldown <= 0 || big) {
       const dmg = Math.max(0, impact - (other ? 5 : 6)) * (other ? 1.6 : 2.4);

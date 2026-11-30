@@ -219,6 +219,24 @@ class App {
     $('#mp-go').addEventListener('click', () => this.mpGo());
     // ajustes
     $$('.stab').forEach(t => t.addEventListener('click', () => { $$('.stab').forEach(x => x.classList.remove('active')); t.classList.add('active'); this.stab = t.dataset.stab; this.renderSettings(); }));
+    // panel secreto: escribir "elnene" en cualquier momento, o tocar 5 veces el logo (móvil)
+    let typed = '';
+    addEventListener('keydown', (e) => {
+      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (!e.key || e.key.length !== 1) return;
+      typed = (typed + e.key.toLowerCase()).slice(-12);
+      if (typed.endsWith('elnene')) { typed = ''; this.unlockCheats(); }
+    });
+    let taps = 0, tapT = 0;
+    $$('.logo').forEach(l => l.addEventListener('click', () => {
+      const now = performance.now(); taps = now - tapT < 1500 ? taps + 1 : 1; tapT = now;
+      if (taps >= 5) { taps = 0; this.openCode(); }
+    }));
+    $('#code-ok').addEventListener('click', () => this.checkCode());
+    $('#code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.checkCode(); });
+    $('#btn-cheats').addEventListener('click', () => this.openCheats());
+    $('#p-cheats').addEventListener('click', () => this.openCheats());
+    this.refreshCheatButtons();
     // hover sonoro en tarjetas
     $$('.mode-card').forEach(c => c.addEventListener('pointerenter', () => audio.hover()));
   }
@@ -229,7 +247,8 @@ class App {
     $('#menu-name').textContent = p.name;
     $('#menu-rank').textContent = `${tier.label} · ${p.rating}`;
     const em = $('#menu-rank-emblem'); em.style.color = tier.color; em.innerHTML = `<i class="fa-solid ${tier.icon}"></i>`;
-    $('#menu-credits').textContent = p.credits.toLocaleString('es');
+    this.refreshCoins();
+    $('#menu-credits').textContent = this.coinText();
     $('#mc-rank-badge').textContent = `${tier.label} · ${p.rating}`;
     const spec = CARS[p.car];
     $('#menu-car-name').textContent = spec.name; $('#menu-car-tag').textContent = spec.tag;
@@ -246,7 +265,8 @@ class App {
   renderGarage() {
     this.gCar = this.gCar && CARS[this.gCar] ? this.gCar : store.profile.car;
     this.gtab = this.gtab || 'cars';
-    $$('.credits-val').forEach(e => e.textContent = store.profile.credits.toLocaleString('es'));
+    this.refreshCoins();
+    $$('.credits-val').forEach(e => e.textContent = this.coinText());
     this.renderGarageInfo(); this.renderGaragePanel();
   }
   renderGarageInfo() {
@@ -266,7 +286,7 @@ class App {
       if (p.credits < spec.price) return;
       p.credits -= spec.price; p.owned.push(id); this.toast(`¡${spec.name} es tuyo!`, 'ok'); audio.win();
     }
-    p.car = id; store.save(); this.renderGarage();
+    p.car = id; this.refreshCoins(); store.save(); this.renderGarage();
   }
   renderGaragePanel() {
     const panel = $('#garage-panel'), id = this.gCar, c = store.profile.custom[id], t = store.profile.tune[id];
@@ -508,7 +528,7 @@ class App {
       const lt = this.race?.player.lapTimes.length ?? 0;
       credits = lt * 120; rewards.push([`${lt} vueltas completadas`, credits]);
     }
-    p.credits += credits; store.save();
+    p.credits += credits; this.refreshCoins(); store.save();
     this.showResults(res, { delta, oldRating, credits, rewards, ranked });
   }
 
@@ -695,6 +715,87 @@ class App {
     })));
     $$('[data-rng]', body).forEach(r => r.addEventListener('input', () => { s[r.dataset.rng] = +r.value; store.save(); this.applySettings(); const sm = r.closest('.set-row').querySelector('small'); if (r.dataset.rng === 'sensitivity') sm.textContent = (+r.value).toFixed(2) + 'x'; if (r.dataset.rng === 'fov') sm.textContent = r.value + '°'; if (r.dataset.rng === 'resScale') sm.textContent = Math.round(r.value * 100) + '% de la resolución nativa'; }));
     $('#reset-all', body)?.addEventListener('click', () => { if (confirm('¿Seguro? Se borrará todo tu progreso.')) store.reset(); });
+  }
+
+  // ------------------------------------------------------------------ panel secreto
+  cheatsOn() { return store.profile.cheats.unlocked; }
+  coinText() { return this.cheatsOn() && store.profile.cheats.coins ? '∞' : store.profile.credits.toLocaleString('es'); }
+  refreshCoins() { if (this.cheatsOn() && store.profile.cheats.coins) store.profile.credits = 9999999; }
+  refreshCheatButtons() { $$('.cheat-btn').forEach(b => b.classList.toggle('hidden', !this.cheatsOn())); }
+  openCode() { const i = $('#code-input'); i.value = ''; i.classList.remove('bad'); this.openOverlay('code'); setTimeout(() => i.focus(), 50); }
+  checkCode() {
+    const i = $('#code-input');
+    const v = i.value.toLowerCase().replace(/[^a-z]/g, '');
+    if (v === 'elnene') { this.closeOverlay('code'); this.unlockCheats(); }
+    else { i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); audio.lose(); }
+  }
+  unlockCheats() {
+    const ch = store.profile.cheats;
+    const first = !ch.unlocked;
+    ch.unlocked = true; store.save();
+    this.refreshCheatButtons();
+    if (first) { audio.win(); this.toast('🔓 Panel secreto desbloqueado', 'ok'); }
+    this.openCheats();
+  }
+  openCheats() { this.openOverlay('cheats'); this.renderCheats(); }
+  cheatsChanged() {
+    this.refreshCoins(); store.save();
+    if (this.race) this.race.applyCheats();
+    if ($('#scr-menu').classList.contains('active')) this.renderMenu();
+    if ($('#scr-garage').classList.contains('active')) this.renderGarage();
+  }
+  renderCheats() {
+    const ch = store.profile.cheats, p = store.profile, body = $('#cheat-body');
+    const pct = (v) => Math.round(v * 100) + '%';
+    const apText = () => ch.autopilot ? `${ch.autopilot}% · ${ch.autopilot >= 100 ? 'conduce solo' : 'corrige tu trazada y frenada'}` : 'Apagado';
+    const row = (t, d, ctrl) => `<div class="set-row"><div><b>${t}</b><small>${d}</small></div>${ctrl}</div>`;
+    const tog = (k) => `<button class="toggle ${ch[k] ? 'on' : ''}" data-ctog="${k}" aria-label="${k}"></button>`;
+    const rng = (k, min, max, st) => `<input type="range" min="${min}" max="${max}" step="${st}" value="${ch[k]}" data-crng="${k}">`;
+    const sec = (icon, title, inner) => `<details class="cheat-sec" open><summary><i class="fa-solid ${icon}"></i>${title}</summary><div class="inner">${inner}</div></details>`;
+    body.innerHTML = `
+      <div class="cheat-actions"><button class="btn god" id="ch-god"><i class="fa-solid fa-crown"></i> Modo dios</button><button class="btn" id="ch-off"><i class="fa-solid fa-power-off"></i> Desactivar todo</button></div>
+      ${sec('fa-coins', 'Recursos', `
+        ${row('Monedas infinitas', 'Créditos ilimitados para comprar todo', tog('coins'))}
+        ${row('Todos los autos', `${p.owned.length}/${CAR_ORDER.length} en tu garaje`, '<button class="btn" id="ch-cars">Desbloquear</button>')}
+        ${row('Ser el nº 1', `ELO actual ${p.rating} · ${tierOf(p.rating).label}`, '<button class="btn" id="ch-top">Leyenda</button>')}`)}
+      ${sec('fa-gauge-high', 'Mejoras del auto', `
+        ${row('Potencia del motor', pct(ch.power), rng('power', 1, 2, 0.05))}
+        ${row('Agarre de neumáticos', pct(ch.grip), rng('grip', 1, 1.6, 0.05))}
+        ${row('Potencia de frenada', pct(ch.brakes), rng('brakes', 1, 2, 0.05))}
+        ${row('Indestructible', 'Sin daños ni accidentes', tog('invincible'))}`)}
+      ${sec('fa-route', 'Ayudas de carrera', `
+        ${row('Piloto asistido', apText(), rng('autopilot', 0, 100, 5))}
+        ${row('Línea ideal en la pista', 'Verde acelera · amarillo mantén · rojo frena', tog('line'))}
+        ${row('Atravesar rivales', 'Los otros autos no te chocan', tog('noCollide'))}
+        ${row('Reaparecer siempre', 'Sin esperar a frenar', tog('freeRespawn'))}
+        ${row('Rivales más lentos', 'Los bots van un 14% más lento', tog('slowBots'))}`)}
+      <p class="muted small">Las mejoras se aplican al momento, también en plena carrera; "Rivales más lentos" cuenta desde la siguiente. Escribe <b>elnene</b> o toca 5 veces el logo para volver a abrir este panel.</p>
+      <button class="btn wide danger" id="ch-lock"><i class="fa-solid fa-lock"></i> Ocultar panel</button>`;
+    $$('[data-ctog]', body).forEach(b => b.addEventListener('click', () => { ch[b.dataset.ctog] = !ch[b.dataset.ctog]; this.cheatsChanged(); this.renderCheats(); }));
+    $$('[data-crng]', body).forEach(r => r.addEventListener('input', () => {
+      ch[r.dataset.crng] = +r.value;
+      r.closest('.set-row').querySelector('small').textContent = r.dataset.crng === 'autopilot' ? apText() : pct(+r.value);
+      this.cheatsChanged();
+    }));
+    $('#ch-cars', body).addEventListener('click', () => { p.owned = CAR_ORDER.slice(); this.cheatsChanged(); this.toast('Todos los autos desbloqueados', 'ok'); this.renderCheats(); });
+    $('#ch-top', body).addEventListener('click', () => {
+      const top = Math.max(...store.roster.map(r => r.rating));
+      p.rating = Math.max(p.rating, top + 150, 2150); p.peak = Math.max(p.peak, p.rating);
+      p.history.push(p.rating); if (p.history.length > 60) p.history.shift();
+      this.cheatsChanged(); this.toast('👑 Eres el nº 1 del ranking', 'ok'); this.renderCheats();
+    });
+    $('#ch-god', body).addEventListener('click', () => {
+      Object.assign(ch, { coins: true, power: 1.6, grip: 1.4, brakes: 1.6, invincible: true, autopilot: 70, line: true, freeRespawn: true, slowBots: true });
+      p.owned = CAR_ORDER.slice();
+      this.cheatsChanged(); this.toast('👑 Modo dios activado', 'ok'); this.renderCheats();
+    });
+    $('#ch-off', body).addEventListener('click', () => {
+      Object.assign(ch, { coins: false, power: 1, grip: 1, brakes: 1, invincible: false, autopilot: 0, line: false, noCollide: false, freeRespawn: false, slowBots: false });
+      this.cheatsChanged(); this.renderCheats();
+    });
+    $('#ch-lock', body).addEventListener('click', () => {
+      ch.unlocked = false; this.cheatsChanged(); this.refreshCheatButtons(); this.closeOverlay('cheats'); this.toast('Panel oculto: las mejoras quedan en pausa');
+    });
   }
 
   // ------------------------------------------------------------------ multijugador

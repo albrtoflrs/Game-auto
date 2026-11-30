@@ -13,6 +13,7 @@ import { Hud, fmtTime } from './hud.js';
 import { audio } from './audio.js';
 import { input } from './input.js';
 import { store } from './storage.js';
+import { BotDriver } from './ai.js';
 
 const trackCache = {};
 export function getTrack(id) { return trackCache[id] || (trackCache[id] = new TrackData(TRACKS[id])); }
@@ -59,6 +60,7 @@ export class Race {
       });
       e.isHuman = !!d.isHuman; e.carId = d.carId;
       if (e.driver && d.paceScale) e.driver.pace *= d.paceScale;
+      if (e.driver && store.profile.cheats.unlocked && store.profile.cheats.slowBots) e.driver.pace *= 0.86;
       if (d.isPlayer) this.player = e;
       const vis = buildCar(d.carId, d.custom, { lod: (d.isPlayer || this.q >= 2) ? 'high' : 'low', headlights: d.isPlayer && (cfg.time === 'night' || rain) });
       vis.root.traverse(o => { if (o.isMesh && o !== vis.shadow) o.castShadow = (d.isPlayer || this.q >= 3) && o.castShadow; });
@@ -77,6 +79,7 @@ export class Race {
     if (cfg.mode === 'timetrial' && this.settings.ghost) this.loadGhost();
     this.recording = []; this.recT = 0;
     this.buildCockpit();
+    this.applyCheats();
     this.bindEvents();
     // Cámara inicial
     const p = this.player.car;
@@ -240,6 +243,15 @@ export class Race {
     const inp = input.update(rdt, Math.abs(car.u));
     if (!p.finished) {
       p.input.steer = inp.steer; p.input.throttle = inp.throttle; p.input.brake = inp.brake; p.input.handbrake = inp.handbrake;
+      // piloto asistido (panel de trucos): mezcla tu conducción con la de un piloto perfecto
+      if (this.autoDriver && this.state === 'racing' && p.wrecked <= 0) {
+        const a = this.autoPilot;
+        const bi = this.autoDriver.update(rdt, this.sim.entries, { racing: true, raceTime: this.sim.time, catchupRef: null });
+        this.autoDriver.wantRespawn = false;
+        p.input.steer = Math.max(-1, Math.min(1, inp.steer * (1 - a) + bi.steer * a));
+        p.input.throttle = Math.min(1, inp.throttle * (1 - a) + bi.throttle * a);
+        p.input.brake = Math.max(inp.brake * (1 - a * 0.5), bi.brake * a);
+      }
     }
     // rebufo del jugador
     let draft = 0;
@@ -393,8 +405,45 @@ export class Race {
   requestRespawn() {
     const p = this.player;
     if (this.state !== 'racing' || p.finished || p.wrecked > 0) return;
-    if (p.car.speed > 6) { this.app.toast('Reduce la velocidad para reaparecer'); return; }
+    if (p.car.speed > 6 && !(store.profile.cheats.unlocked && store.profile.cheats.freeRespawn)) { this.app.toast('Reduce la velocidad para reaparecer'); return; }
     this.sim.respawn(p);
+  }
+
+  // ---------------- Panel de trucos ----------------
+  applyCheats() {
+    const p = this.player; if (!p) return;
+    const on = store.profile.cheats.unlocked;
+    const ch = on ? store.profile.cheats : { power: 1, brakes: 1, grip: 1, noCollide: false, invincible: false, autopilot: 0, line: false };
+    const c = p.car;
+    if (this._baseGrip == null) this._baseGrip = c.gripMul;
+    c.powerMul = ch.power; c.brakeMul = ch.brakes; c.gripMul = this._baseGrip * ch.grip; c.noCollide = !!ch.noCollide;
+    p.invincible = !!ch.invincible; if (p.invincible) c.damage = 0;
+    this.autoPilot = ch.autopilot / 100;
+    if (this.autoPilot > 0 && !this.autoDriver) this.autoDriver = new BotDriver(p, this.track, { skill: 1, seed: 7, aggression: 0.7, catchup: 0 });
+    if (this.autoPilot <= 0) this.autoDriver = null;
+    if (ch.line && !this.lineMesh) this.buildRacingLineMesh();
+    if (this.lineMesh) this.lineMesh.visible = !!ch.line;
+  }
+  buildRacingLineMesh() {
+    const t = this.track, N = t.N, prof = t.speedProfile(this.player.spec);
+    const pos = [], col = [], idx = [];
+    for (let k = 0; k <= N; k++) {
+      const i = k % N, j = (i + 1) % N;
+      let dx = t.lineX[j] - t.lineX[i], dz = t.lineZ[j] - t.lineZ[i]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const y = t.py[i] + 0.06, w = 0.45;
+      pos.push(t.lineX[i] + dz * w, y, t.lineZ[i] - dx * w, t.lineX[i] - dz * w, y, t.lineZ[i] + dx * w);
+      // rojo = frenar, amarillo = mantener, verde = acelerar
+      const ahead = prof[(i + 6) % N] - prof[i];
+      const c = ahead < -0.6 ? [1, 0.15, 0.2] : ahead < 0.25 ? [1, 0.8, 0.1] : [0.15, 1, 0.45];
+      col.push(...c, ...c);
+      if (k > 0) { const b = (k - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }));
+    m.renderOrder = 2; this.scene.add(m); this.lineMesh = m;
   }
 
   // ---------------- Fantasma ----------------

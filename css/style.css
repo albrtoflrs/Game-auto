@@ -450,3 +450,23 @@ body.racing.is-touch.portrait .rotate-hint { display: flex; position: fixed; ins
 body.racing.is-touch.portrait .rotate-hint i { font-size: 36px; animation: rot 2s infinite; }
 @keyframes rot { 50% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- Panel secreto ---------- */
+#scr-cheats, #scr-code { z-index: 26; }
+.cheat-btn { color: #c77dff; border-color: rgba(199,125,255,.45) !important; }
+.icon-btn.cheat-btn { box-shadow: 0 0 18px rgba(199,125,255,.35); }
+.cheat-modal { width: min(560px, 100%); border-color: rgba(199,125,255,.35); }
+.cheat-modal h3 i { color: #c77dff; }
+.cheat-sec { border: 1px solid var(--line); border-radius: 14px; margin: 10px 0; background: rgba(255,255,255,.025); overflow: hidden; }
+.cheat-sec summary { list-style: none; cursor: pointer; padding: 14px 16px; font-family: 'Orbitron'; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+.cheat-sec summary::-webkit-details-marker { display: none; }
+.cheat-sec summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.cheat-sec[open] summary::after { transform: rotate(180deg); }
+.cheat-sec summary i { color: #c77dff; width: 18px; }
+.cheat-sec .inner { padding: 0 16px 10px; }
+.cheat-sec .set-row:last-child { border-bottom: 0; }
+.cheat-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+.btn.god { background: linear-gradient(135deg, #9b5cff, #ff2d87); border-color: transparent; font-family: 'Orbitron'; font-size: 12px; letter-spacing: .06em; }
+.code-input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(0,0,0,.35); color: #fff; font-family: 'Orbitron'; font-size: 20px; letter-spacing: .3em; text-align: center; }
+.code-input.bad { animation: shake .4s; border-color: var(--accent); }
+@keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }

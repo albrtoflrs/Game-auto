@@ -47,6 +47,7 @@
           <span class="pc-text"><b id="menu-name">Piloto</b><small id="menu-rank">Bronce III · 1000</small></span>
         </button>
         <div class="credits-chip"><i class="fa-solid fa-coins"></i><b id="menu-credits">0</b></div>
+        <button class="icon-btn cheat-btn hidden" id="btn-cheats" aria-label="Panel secreto"><i class="fa-solid fa-wand-sparkles"></i></button>
         <button class="icon-btn" data-nav="settings" aria-label="Ajustes"><i class="fa-solid fa-gear"></i></button>
       </div>
     </header>
@@ -188,6 +189,25 @@
     </div>
   </section>
 
+  <!-- ================= PANEL SECRETO ================= -->
+  <section class="screen overlay" id="scr-cheats">
+    <div class="modal glass cheat-modal">
+      <header class="modal-head">
+        <h3><i class="fa-solid fa-wand-sparkles"></i> Panel secreto</h3>
+        <button class="icon-btn" data-close aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <div class="set-body" id="cheat-body"></div>
+    </div>
+  </section>
+  <section class="screen overlay" id="scr-code">
+    <div class="modal glass small-modal">
+      <h3 class="pause-title" style="letter-spacing:.1em">CÓDIGO</h3>
+      <input class="code-input" id="code-input" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="••••••">
+      <button class="btn wide primary" id="code-ok">Activar</button>
+      <button class="btn wide" data-close>Cancelar</button>
+    </div>
+  </section>
+
   <!-- ================= CARGA DE CARRERA ================= -->
   <section class="screen" id="scr-raceload">
     <div class="raceload">
@@ -249,6 +269,7 @@
       <button class="btn wide primary" id="p-resume"><i class="fa-solid fa-play"></i> Continuar</button>
       <button class="btn wide" id="p-restart"><i class="fa-solid fa-rotate-right"></i> Reiniciar</button>
       <button class="btn wide" id="p-settings"><i class="fa-solid fa-gear"></i> Ajustes</button>
+      <button class="btn wide cheat-btn hidden" id="p-cheats"><i class="fa-solid fa-wand-sparkles"></i> Panel secreto</button>
       <button class="btn wide danger" id="p-quit"><i class="fa-solid fa-door-open"></i> Abandonar</button>
       <p class="muted small" id="p-warn"></p>
     </div>

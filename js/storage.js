@@ -5,6 +5,12 @@ import { DEFAULT_CUSTOM, DEFAULT_TUNE, BOT_NAMES, CARS, BOT_COLORS } from './con
 import { seedRoster } from './elo.js';
 
 const KEY = 'apexr.v1';
+
+// Panel de trucos (se desbloquea con el código secreto)
+export const DEFAULT_CHEATS = {
+  unlocked: false, coins: false, power: 1, grip: 1, brakes: 1, invincible: false,
+  autopilot: 0, slowBots: false, noCollide: false, line: false, freeRespawn: false
+};
 const safe = (fn, fb) => { try { return fn(); } catch { return fb; } };
 
 export const DEFAULT_SETTINGS = {
@@ -26,7 +32,8 @@ function defaultProfile() {
     name: 'Piloto' + Math.floor(100 + Math.random() * 900),
     rating: 1000, peak: 1000, games: 0, wins: 0, podiums: 0, races: 0, streak: 0,
     credits: 3000, owned: ['vortex', 'bandido'], car: 'vortex', custom, tune,
-    best: {}, history: [1000], lastDeltas: [], ghosts: {}
+    best: {}, history: [1000], lastDeltas: [], ghosts: {},
+    cheats: { ...DEFAULT_CHEATS }
   };
 }
 
@@ -36,6 +43,7 @@ class Store {
     this.profile = Object.assign(defaultProfile(), raw?.profile || {});
     this.settings = Object.assign({}, DEFAULT_SETTINGS, raw?.settings || {});
     this.roster = raw?.roster || seedRoster(BOT_NAMES);
+    this.profile.cheats = Object.assign({ ...DEFAULT_CHEATS }, raw?.profile?.cheats || {});
     // garantizar personalización de todos los autos
     for (const id in CARS) {
       this.profile.custom[id] = Object.assign({ ...DEFAULT_CUSTOM }, this.profile.custom[id] || {});

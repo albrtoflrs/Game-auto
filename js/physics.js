@@ -46,6 +46,7 @@ export class Vehicle {
     this.draft = 0;       // 0..1 rebufo
     this.wheelRot = 0;
     this.gripMul = 1;     // clima
+    this.powerMul = 1; this.brakeMul = 1; this.noCollide = false; // panel de trucos
     this.assists = { abs: true, tcs: true, esc: true, autoGear: true, steerAssist: true };
     this.ghost = 0;       // tiempo sin colisiones (respawn)
     this.lastImpact = 0;
@@ -103,7 +104,7 @@ export class Vehicle {
       torque = Math.min(torque, s.power / Math.max(wRad, 1) * 1.05);
     }
     const dmg = 1 - this.damage * 0.0035;
-    return torque * ratio * 0.9 / s.wheelR * throttle * dmg;
+    return this.powerMul * torque * ratio * 0.9 / s.wheelR * throttle * dmg;
   }
 
   autoShift(dt) {
@@ -212,7 +213,7 @@ export class Vehicle {
     let brakeF = 0, brakeR = 0;
     const sgn = Math.sign(u) || 0;
     if (brake > 0 && speed > 0.3) {
-      const Fb = s.brake * 2 * brake;
+      const Fb = s.brake * 2 * brake * this.brakeMul;
       brakeF = Fb * this.brakeBias; brakeR = Fb * (1 - this.brakeBias);
     }
     if (input.handbrake > 0 && speed > 0.3) brakeR += m * G * 0.9 * input.handbrake;
@@ -369,7 +370,7 @@ const _ca = new Float32Array(6), _cb = new Float32Array(6);
 export function collideCars(A, B, onlyA = false) {
   const dx0 = B.x - A.x, dz0 = B.z - A.z;
   if (dx0 * dx0 + dz0 * dz0 > 49) return null;
-  if (A.ghost > 0 || B.ghost > 0) return null;
+  if (A.ghost > 0 || B.ghost > 0 || A.noCollide || B.noCollide) return null;
   circles(A, _ca); circles(B, _cb);
   const ra = A.spec.wid * 0.5, rb = B.spec.wid * 0.5;
   let best = 0, bnx = 0, bnz = 0, px = 0, pz = 0;
